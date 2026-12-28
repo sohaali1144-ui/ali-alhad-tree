@@ -794,5 +794,39 @@
   window.addEventListener("load", centerTree);
   window.addEventListener("resize", centerTree);
 </script>
+  <script>
+  (function () {
+    if (typeof allNodes !== 'undefined' && typeof nodeElements !== 'undefined') {
+      allNodes.forEach(node => {
+        if (!node.role && node.parent) {
+          const g = nodeElements.get(node.id);
+          const sub = g ? g.querySelector('.node-sub') : null;
+          if (sub) {
+            sub.textContent = `${node.gender === 'f' ? 'بنت' : 'بن'} ${node.parent.name}`;
+          }
+        }
+      });
+    }
+
+    if (typeof selectPerson === 'function' && typeof getAncestors === 'function') {
+      const oldSelectPerson = selectPerson;
+      window.selectPerson = function (node) {
+        oldSelectPerson(node);
+        const ancestors = getAncestors(node);
+        const lineageText = ancestors
+          .map((n, idx) => idx === 0 ? n.name : `${n.gender === 'f' ? 'بنت' : 'بن'} ${n.name}`)
+          .join(' ');
+        const details = document.getElementById('personDetails');
+        if (details) {
+          details.innerHTML = details.innerHTML.replace(
+            /<strong>سلسلة النسب:<\/strong>.*?<\/div>/,
+            `<strong>سلسلة النسب:</strong> ${lineageText}</div>`
+          );
+        }
+      };
+    }
+  })();
+</script>
+
 </body>
 </html>
