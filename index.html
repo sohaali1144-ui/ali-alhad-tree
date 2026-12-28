@@ -797,9 +797,79 @@
 <script>
   (function () {
     const HIDDEN_NAMES = new Set(['لارين', 'لتين', 'تلا']);
-    const FEMALE_NAMES = new Set(['غادة', 'تيان', 'ميان', 'ديما', 'لارين', 'لتين', 'تلا']);
+    const FEMALE_NAMES = new Set([
+      'غادة', 'سهى', 'تيان', 'ميان', 'ديما', 'لارين', 'لتين', 'تلا'
+    ]);
 
-    const cleanTree = () => {
+    const isFemaleName = (name) => FEMALE_NAMES.has(String(name || '').trim());
+
+    const cleanEdgesUnderGhada = () => {
+      if (typeof allNodes === 'undefined' || typeof nodeElements === 'undefined') return;
+      const ghadaNode = Array.isArray(allNodes)
+        ? allNodes.find((n) => n && String(n.name || '').trim() === 'غادة')
+        : null;
+      if (!ghadaNode) return;
+
+      const gEl = nodeElements.get(ghadaNode.id);
+      const svg = gEl ? gEl.closest('svg') : null;
+      if (!svg || !gEl || typeof gEl.getBBox !== 'function') return;
+
+      const gb = gEl.getBBox();
+      svg.querySelectorAll('path').forEach((p) => {
+        if (typeof p.getBBox !== 'function') return;
+        const pb = p.getBBox();
+        const overlapsGhadaX = pb.x + pb.width >= gb.x - 160 && pb.x <= gb.x + gb.width + 160;
+        const goesDownFromGhada = pb.y >= gb.y + gb.height - 20 && pb.y <= gb.y + gb.height + 260;
+        if (overlapsGhadaX && goesDownFromGhada && pb.height < 260) {
+          p.remove();
+        }
+      });
+    };
+
+    const fixLineageText = (text) => {
+      if (!text) return text;
+      // استبدال "الاسم بن/ت الأب" بحسب جنس الاسم
+      let out = text.replace(/([^\s،:]+)\s+بن\/ت\s+/g, (_, personName) => {
+        const cleanName = personName.trim();
+        const rel = isFemaleName(cleanName) ? 'بنت' : 'بن';
+        return `${cleanName} ${rel} `;
+      });
+      // أي "بن/ت" متبقية تصبح "بن"
+      out = out.replace(/\s*بن\/ت\s*/g, ' بن ');
+      return out;
+    };
+
+    const fixDOMTexts = () => {
+      const targets = [
+        document.getElementById('personDetails'),
+        document.getElementById('resultBox')
+      ].filter(Boolean);
+
+      targets.forEach((box) => {
+        const walker = document.createTreeWalker(box, NodeFilter.SHOW_TEXT);
+        let node;
+        while ((node = walker.nextNode())) {
+          if (node.nodeValue && node.nodeValue.includes('بن/ت')) {
+            node.nodeValue = fixLineageText(node.nodeValue);
+          }
+        }
+      });
+
+      if (typeof allNodes !== 'undefined' && typeof nodeElements !== 'undefined') {
+        allNodes.forEach((n) => {
+          if (!n || n.role || !n.parent) return;
+          const g = nodeElements.get(n.id);
+          const sub = g ? g.querySelector('.node-sub') : null;
+          if (!sub) return;
+          const isFemale =
+            ['f', 'female', 'أنثى', 'انثى', 'بنت'].includes(String(n.gender || '').trim().toLowerCase()) ||
+            isFemaleName(n.name);
+          sub.textContent = `${isFemale ? 'بنت' : 'بن'} ${n.parent.name}`;
+        });
+      }
+    };
+
+    const runAll = () => {
       if (typeof allNodes !== 'undefined' && Array.isArray(allNodes)) {
         for (let i = allNodes.length - 1; i >= 0; i--) {
           const n = allNodes[i];
@@ -821,49 +891,34 @@
         removeIds.forEach((id) => nodeElements.delete(id));
       }
 
-      // إخفاء خطوط/مسارات SVG الخارجة من أسفل غادة فقط (بدون لمس الأزرار)
-      const ghadaNode = typeof allNodes !== 'undefined' && Array.isArray(allNodes)
-        ? allNodes.find((n) => n && String(n.name || '').trim() === 'غادة')
-        : null;
+      cleanEdgesUnderGhada();
+      fixDOMTexts();
+    };
 
-      if (ghadaNode && typeof nodeElements !== 'undefined') {
-        const gEl = nodeElements.get(ghadaNode.id);
-        const svg = gEl ? gEl.closest('svg') : null;
-        if (svg && gEl && typeof gEl.getBBox === 'function') {
-          const gb = gEl.getBBox();
-          svg.querySelectorAll('path').forEach((p) => {
-            if (typeof p.getBBox !== 'function') return;
-            const pb = p.getBBox();
-            const nearGhadaX = pb.x + pb.width >= gb.x - 40 && pb.x <= gb.x + gb.width + 40;
-            const belowGhadaY = pb.y >= gb.y + gb.height - 10 && pb.height < 180;
-            if (nearGhadaX && belowGhadaY) {
-              p.remove();
-            }
-          });
-        }
-      }
-
-      // تصحيح «بن» إلى «بنت» للبنات فقط
-      if (typeof allNodes !== 'undefined' && typeof nodeElements !== 'undefined') {
-        allNodes.forEach((n) => {
-          if (!n || n.role || !n.parent) return;
-          const g = nodeElements.get(n.id);
-          const sub = g ? g.querySelector('.node-sub') : null;
-          if (!sub) return;
-          const isFemale =
-            ['f', 'female', 'أنثى', 'انثى', 'بنت'].includes(String(n.gender || '').trim().toLowerCase()) ||
-            FEMALE_NAMES.has(String(n.name || '').trim());
-          sub.textContent = `${isFemale ? 'بنت' : 'بن'} ${n.parent.name}`;
-        });
-      }
+    let timer = null;
+    const scheduleFix = () => {
+      clearTimeout(timer);
+      timer = setTimeout(fixDOMTexts, 80);
     };
 
     window.addEventListener('load', () => {
-      cleanTree();
-      setTimeout(cleanTree, 400);
+      runAll();
+      setTimeout(runAll, 350);
+
+      const details = document.getElementById('personDetails');
+      const resultBox = document.getElementById('resultBox');
+      const obs = new MutationObserver(scheduleFix);
+      if (details) obs.observe(details, { childList: true, subtree: true, characterData: true });
+      if (resultBox) obs.observe(resultBox, { childList: true, subtree: true, characterData: true });
+    });
+
+    document.addEventListener('click', () => {
+      setTimeout(cleanEdgesUnderGhada, 120);
+      setTimeout(fixDOMTexts, 150);
     });
   })();
 </script>
+
 
 </body>
 </html>
