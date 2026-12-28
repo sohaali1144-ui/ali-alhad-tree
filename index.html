@@ -798,19 +798,8 @@
   (function () {
     const HIDDEN_NAMES = new Set(['لارين', 'لتين', 'تلا']);
     const FEMALE_NAMES = new Set([
-      'غادة',
-      'سهى',
-      'روان',
-      'ديما',
-      'ليان',
-      'ميان',
-      'سيما',
-      'لينا',
-      'دينا',
-      'تيان',
-      'لارين',
-      'لتين',
-      'تلا'
+      'غادة', 'سهى', 'روان', 'ديما', 'ليان', 'ميان', 'سيما', 'لينا', 'دينا',
+      'تيان', 'لارين', 'لتين', 'تلا'
     ]);
 
     const normalizeName = (name) =>
@@ -827,6 +816,7 @@
       return FEMALE_NAMES.has(raw) || FEMALE_NORM.has(normalizeName(raw));
     };
 
+    // 1) حذف الأسهم الثلاثة اليتيمة تحت غادة (أكثر دقة حسب إحداثيات الرسم)
     const cleanEdgesUnderGhada = () => {
       if (typeof allNodes === 'undefined' || typeof nodeElements === 'undefined') return;
       const ghadaNode = Array.isArray(allNodes)
@@ -839,15 +829,73 @@
       if (!svg || !gEl || typeof gEl.getBBox !== 'function') return;
 
       const gb = gEl.getBBox();
+      const centerX = gb.x + gb.width / 2;
+      const bottomY = gb.y + gb.height;
+
       svg.querySelectorAll('path').forEach((p) => {
         if (typeof p.getBBox !== 'function') return;
         const pb = p.getBBox();
-        const overlapsGhadaX = pb.x + pb.width >= gb.x - 160 && pb.x <= gb.x + gb.width + 160;
-        const goesDownFromGhada = pb.y >= gb.y + gb.height - 20 && pb.y <= gb.y + gb.height + 260;
-        if (overlapsGhadaX && goesDownFromGhada && pb.height < 260) {
+        const d = (p.getAttribute('d') || '').trim();
+
+        // استبعاد الخط الصاعد من الأعلى إلى غادة
+        const startsAboveGhada = pb.y < bottomY - 5 && pb.y + pb.height < bottomY;
+        if (startsAboveGhada) return;
+
+        // التقاط الخطوط المنحنية الخارجة من أسفل غادة للأسفل/الجانبين
+        const nearGhadaBottom =
+          Math.abs(pb.y - bottomY) <= 35 ||
+          (pb.y >= bottomY - 15 && pb.y <= bottomY + 140 && pb.height <= 170);
+        const spansGhadaX =
+          pb.x <= centerX + 180 && pb.x + pb.width >= centerX - 180;
+
+        if (nearGhadaBottom && spansGhadaX && d) {
           p.remove();
         }
       });
+    };
+
+    // 2) إبقاء الدائرة (أزرق/وردي) + اسم الشخص فقط داخل مربعات الشجرة
+    const keepNameAndDotOnly = () => {
+      if (typeof nodeElements !== 'undefined' && nodeElements && typeof nodeElements.forEach === 'function') {
+        nodeElements.forEach((g) => {
+          if (!g) return;
+          g.querySelectorAll('.node-sub, .node-role, .node-relation, .node-meta, .node-note').forEach((el) => {
+            el.remove();
+          });
+          // في حال كانت النصوص داخل SVG <text>/<tspan>
+          g.querySelectorAll('text tspan, text').forEach((t) => {
+            const cls = (t.getAttribute('class') || '').toLowerCase();
+            const txt = (t.textContent || '').trim();
+            if (
+              cls.includes('sub') ||
+              cls.includes('role') ||
+              /^(بن|بنت|أخ|اخ|أخت|اخت|بن\/ت)\s+/i.test(txt)
+            ) {
+              t.remove();
+            }
+          });
+        });
+      }
+
+      // إخفاء CSS لأي سطر فرعي يظهر لاحقاً
+      if (!document.getElementById('hide-node-sub-style')) {
+        const style = document.createElement('style');
+        style.id = 'hide-node-sub-style';
+        style.textContent = `
+          .node-sub, .node-role, .node-relation, .node-meta, .node-note {
+            display: none !important;
+          }
+        `;
+        document.head.appendChild(style);
+      }
+    };
+
+    // 3) إضافة (متوفى) في بطاقة الفرد / سلسلة النسب إن وُجدت بيانات الوفاة
+    const isDeceasedNode = (node) => {
+      if (!node) return false;
+      if (node.deceased === true || node.isDeceased === true || node.dead === true) return true;
+      const status = String(node.status || node.lifeStatus || node.note || '').trim();
+      return /متوف[اةى]|رحمه الله|توفي/i.test(status);
     };
 
     const fixLineageText = (text) => {
@@ -858,6 +906,30 @@
         return `${cleanName} ${rel} `;
       });
       return out.replace(/\s*بن\/ت\s*/g, ' بن ');
+    };
+
+    const applyDeceasedTagInDetails = () => {
+      const details = document.getElementById('personDetails');
+      if (!details || typeof allNodes === 'undefined' || !Array.isArray(allNodes)) return;
+
+      // محاولة معرفة الاسم الظاهر في بطاقة الفرد
+      const text = details.textContent || '';
+      const nameMatch = text.match(/الاسم\s*:\s*([^\n]+)/);
+      const currentName = nameMatch ? nameMatch[1].trim() : '';
+      if (!currentName) return;
+
+      const personNode = allNodes.find((n) => n && normalizeName(n.name) === normalizeName(currentName));
+      if (personNode && isDeceasedNode(personNode)) {
+        const nameEl = Array.from(details.querySelectorAll('div, p, span, li')).find((el) =>
+          (el.textContent || '').includes('الاسم:')
+        );
+        if (nameEl && !nameEl.textContent.includes('(متوفى)')) {
+          nameEl.innerHTML = nameEl.innerHTML.replace(
+            new RegExp(currentName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')),
+            `${currentName} (متوفى)`
+          );
+        }
+      }
     };
 
     const fixDOMTexts = () => {
@@ -876,19 +948,7 @@
         }
       });
 
-      if (typeof allNodes !== 'undefined' && typeof nodeElements !== 'undefined') {
-        allNodes.forEach((n) => {
-          if (!n || n.role || !n.parent) return;
-          const g = nodeElements.get(n.id);
-          const sub = g ? g.querySelector('.node-sub') : null;
-          if (!sub) return;
-          const gVal = String(n.gender || '').trim().toLowerCase();
-          const isFemale =
-            ['f', 'female', 'أنثى', 'انثى', 'بنت', 'woman', 'girl'].includes(gVal) ||
-            isFemaleName(n.name);
-          sub.textContent = `${isFemale ? 'بنت' : 'بن'} ${n.parent.name}`;
-        });
-      }
+      applyDeceasedTagInDetails();
     };
 
     const runAll = () => {
@@ -914,13 +974,17 @@
       }
 
       cleanEdgesUnderGhada();
+      keepNameAndDotOnly();
       fixDOMTexts();
     };
 
     let timer = null;
     const scheduleFix = () => {
       clearTimeout(timer);
-      timer = setTimeout(fixDOMTexts, 80);
+      timer = setTimeout(() => {
+        keepNameAndDotOnly();
+        fixDOMTexts();
+      }, 80);
     };
 
     window.addEventListener('load', () => {
@@ -936,10 +1000,12 @@
 
     document.addEventListener('click', () => {
       setTimeout(cleanEdgesUnderGhada, 120);
-      setTimeout(fixDOMTexts, 150);
+      setTimeout(keepNameAndDotOnly, 140);
+      setTimeout(fixDOMTexts, 160);
     });
   })();
 </script>
+
 
 
 
