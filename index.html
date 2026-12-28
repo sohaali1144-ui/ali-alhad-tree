@@ -33,7 +33,6 @@
       flex-direction: column;
     }
 
-    /* الشريط العلوي */
     header {
       background: rgba(29, 21, 16, 0.92);
       border-bottom: 1px solid var(--gold-dim);
@@ -105,7 +104,6 @@
       filter: brightness(1.08);
     }
 
-    /* منطقة العمل */
     .workspace {
       flex: 1;
       position: relative;
@@ -130,7 +128,6 @@
       display: block;
     }
 
-    /* الروابط */
     .link {
       fill: none;
       stroke: var(--line-color);
@@ -146,7 +143,6 @@
 
     .link.dimmed { opacity: 0.22; }
 
-    /* العقد (الأفراد) */
     .node { cursor: pointer; transition: opacity 0.3s; }
     .node.dimmed { opacity: 0.25; }
 
@@ -159,7 +155,6 @@
       transition: all 0.25s ease;
     }
 
-    /* تمييز بطاقة المتوفى بالإطار واللون فقط بدون أي نص إضافي */
     .node.deceased .node-card {
       stroke: #8a7e6a;
       stroke-width: 1.5px;
@@ -201,22 +196,11 @@
       pointer-events: none;
     }
 
-    .node-sub {
-      fill: var(--gold-light);
-      font-size: 11px;
-      font-weight: 500;
-      text-anchor: middle;
-      dominant-baseline: middle;
-      pointer-events: none;
-      opacity: 0.9;
-    }
-
     .gender-dot {
       stroke: var(--bg-dark);
       stroke-width: 1.5px;
     }
 
-    /* البطاقة الجانبية */
     aside {
       width: 310px;
       background: rgba(40, 30, 23, 0.96);
@@ -338,6 +322,8 @@
 </div>
 
 <script>
+  const HIDDEN_IDS = new Set(["larin", "latin", "tala"]);
+
   const familyData = {
     id: "mohammed_root",
     name: "محمد",
@@ -406,7 +392,6 @@
                                             status: "alive",
                                             role: "فرع علي الحد",
                                             children: [
-                                              // أبناء وبنات علي الأخير
                                               {
                                                 id: "ghadah",
                                                 name: "غادة",
@@ -454,8 +439,6 @@
                                               { id: "abdulrahman", name: "عبدالرحمن", gender: "m", status: "alive" },
                                               { id: "saad_deceased", name: "سعد", gender: "m", status: "deceased" },
                                               { id: "saad_alive", name: "سعد", gender: "m", status: "alive" },
-
-                                              // إخوان علي الأخير وذريتهم
                                               {
                                                 id: "saleh",
                                                 name: "صالح",
@@ -494,28 +477,29 @@
     ]
   };
 
-  // تسطيح البيانات لتسهيل البحث وحساب القرابة
   const nodesMap = new Map();
   const allNodes = [];
   const allLinks = [];
   let maxDepth = 0;
 
   function flatten(node, parent = null, depth = 0) {
+    if (HIDDEN_IDS.has(node.id)) return;
     node.parent = parent;
     node.depth = depth;
     if (depth > maxDepth) maxDepth = depth;
     nodesMap.set(node.id, node);
     allNodes.push(node);
-    if (node.children) {
-      node.children.forEach(child => {
-        allLinks.push({ source: node, target: child });
-        flatten(child, node, depth + 1);
-      });
-    }
+
+    const visibleChildren = (node.children || []).filter(c => !HIDDEN_IDS.has(c.id));
+    node.children = visibleChildren;
+
+    visibleChildren.forEach(child => {
+      allLinks.push({ source: node, target: child });
+      flatten(child, node, depth + 1);
+    });
   }
   flatten(familyData);
 
-  // حساب إحداثيات الشجرة
   const NODE_W = 128;
   const NODE_H = 60;
   const H_GAP = 24;
@@ -536,7 +520,6 @@
   }
   layout(familyData);
 
-  // رسم الشجرة داخل SVG
   const svgNS = "http://www.w3.org/2000/svg";
   const viewport = document.getElementById("viewport");
   const svg = document.getElementById("treeSvg");
@@ -547,7 +530,6 @@
     return el;
   }
 
-  // رسم الروابط
   const linkElements = new Map();
   allLinks.forEach(link => {
     const x1 = link.source.x;
@@ -561,7 +543,6 @@
     linkElements.set(`${link.source.id}-${link.target.id}`, path);
   });
 
-  // رسم العقد
   const nodeElements = new Map();
   allNodes.forEach(node => {
     const isDeceased = node.status === "deceased";
@@ -586,16 +567,12 @@
       fill: node.gender === "m" ? "#6ec1e4" : "#f29cb8"
     });
 
-    const title = createEl("text", { y: node.role || node.parent ? -6 : 0, class: "node-title" });
+    const title = createEl("text", { y: 0, class: "node-title" });
     title.textContent = node.name;
-
-    const sub = createEl("text", { y: 15, class: "node-sub" });
-    sub.textContent = node.role ? node.role : (node.parent ? `بن/ت ${node.parent.name}` : "");
 
     g.appendChild(rect);
     g.appendChild(dot);
     g.appendChild(title);
-    g.appendChild(sub);
 
     g.addEventListener("click", (e) => {
       e.stopPropagation();
@@ -606,18 +583,17 @@
     nodeElements.set(node.id, g);
   });
 
-  // تعبئة قوائم "وش يقرب لي؟"
   const selectA = document.getElementById("personA");
   const selectB = document.getElementById("personB");
   allNodes.forEach(n => {
-    const label = n.parent ? `${n.name} (${n.parent.name})` : n.name;
+    const deadSuffix = n.status === "deceased" ? " (متوفى)" : "";
+    const label = n.parent ? `${n.name}${deadSuffix} (${n.parent.name})` : `${n.name}${deadSuffix}`;
     selectA.add(new Option(label, n.id));
     selectB.add(new Option(label, n.id));
   });
   selectA.value = "sima";
   selectB.value = "abdullah";
 
-  // التحريك والتكبير (Pan & Zoom)
   let scale = 0.9, tx = 0, ty = 0;
   let isDragging = false, startX = 0, startY = 0;
 
@@ -668,7 +644,6 @@
     zoomBy(factor);
   }, { passive: false });
 
-  // عرض تفاصيل الفرد
   function getAncestors(node) {
     const path = [];
     let curr = node;
@@ -677,6 +652,13 @@
       curr = curr.parent;
     }
     return path;
+  }
+
+  function formatNodeInLineage(node, isFirst) {
+    const deadTag = node.status === "deceased" ? " (متوفى)" : "";
+    if (isFirst) return `${node.name}${deadTag}`;
+    const rel = node.gender === "f" ? "بنت" : "بن";
+    return `${rel} ${node.name}${deadTag}`;
   }
 
   function selectPerson(node) {
@@ -700,13 +682,18 @@
       }
     });
 
-    const lineageText = ancestors.map(n => n.name).join(" بن/ت ");
+    const lineageText = ancestors
+      .map((n, idx) => formatNodeInLineage(n, idx === 0))
+      .join(" ");
+
     const childrenText = node.children && node.children.length
-      ? node.children.map(c => c.name).join("، ")
+      ? node.children.map(c => `${c.name}${c.status === "deceased" ? " (متوفى)" : ""}`).join("، ")
       : "لا يوجد أبناء مسجلين حالياً";
 
+    const currentDeadTag = node.status === "deceased" ? " (متوفى)" : "";
+
     document.getElementById("personDetails").innerHTML = `
-      <div><strong>الاسم:</strong> ${node.name}</div>
+      <div><strong>الاسم:</strong> ${node.name}${currentDeadTag}</div>
       <div><strong>سلسلة النسب:</strong> ${lineageText}</div>
       <div><strong>الأبناء:</strong> ${childrenText}</div>
     `;
@@ -718,7 +705,6 @@
     document.getElementById("relationResult").style.display = "none";
   }
 
-  // البحث الفوري
   document.getElementById("searchInput").addEventListener("input", e => {
     const q = e.target.value.trim();
     if (!q) { resetHighlight(); return; }
@@ -726,7 +712,6 @@
     if (found) selectPerson(found);
   });
 
-  // حساب صلة القرابة وإضاءة المسار
   function calculateRelation() {
     const a = nodesMap.get(selectA.value);
     const b = nodesMap.get(selectB.value);
@@ -794,220 +779,5 @@
   window.addEventListener("load", centerTree);
   window.addEventListener("resize", centerTree);
 </script>
-<script>
-  (function () {
-    const HIDDEN_NAMES = new Set(['لارين', 'لتين', 'تلا']);
-    const FEMALE_NAMES = new Set([
-      'غادة', 'سهى', 'روان', 'ديما', 'ليان', 'ميان', 'سيما', 'لينا', 'دينا',
-      'تيان', 'لارين', 'لتين', 'تلا'
-    ]);
-
-    const normalizeName = (name) =>
-      String(name || '')
-        .trim()
-        .replace(/[أإآ]/g, 'ا')
-        .replace(/ى/g, 'ي')
-        .replace(/ة/g, 'ه');
-
-    const FEMALE_NORM = new Set([...FEMALE_NAMES].map(normalizeName));
-
-    const isFemaleName = (name) => {
-      const raw = String(name || '').trim();
-      return FEMALE_NAMES.has(raw) || FEMALE_NORM.has(normalizeName(raw));
-    };
-
-    // 1) حذف الأسهم الثلاثة اليتيمة تحت غادة (أكثر دقة حسب إحداثيات الرسم)
-    const cleanEdgesUnderGhada = () => {
-      if (typeof allNodes === 'undefined' || typeof nodeElements === 'undefined') return;
-      const ghadaNode = Array.isArray(allNodes)
-        ? allNodes.find((n) => n && normalizeName(n.name) === normalizeName('غادة'))
-        : null;
-      if (!ghadaNode) return;
-
-      const gEl = nodeElements.get(ghadaNode.id);
-      const svg = gEl ? gEl.closest('svg') : null;
-      if (!svg || !gEl || typeof gEl.getBBox !== 'function') return;
-
-      const gb = gEl.getBBox();
-      const centerX = gb.x + gb.width / 2;
-      const bottomY = gb.y + gb.height;
-
-      svg.querySelectorAll('path').forEach((p) => {
-        if (typeof p.getBBox !== 'function') return;
-        const pb = p.getBBox();
-        const d = (p.getAttribute('d') || '').trim();
-
-        // استبعاد الخط الصاعد من الأعلى إلى غادة
-        const startsAboveGhada = pb.y < bottomY - 5 && pb.y + pb.height < bottomY;
-        if (startsAboveGhada) return;
-
-        // التقاط الخطوط المنحنية الخارجة من أسفل غادة للأسفل/الجانبين
-        const nearGhadaBottom =
-          Math.abs(pb.y - bottomY) <= 35 ||
-          (pb.y >= bottomY - 15 && pb.y <= bottomY + 140 && pb.height <= 170);
-        const spansGhadaX =
-          pb.x <= centerX + 180 && pb.x + pb.width >= centerX - 180;
-
-        if (nearGhadaBottom && spansGhadaX && d) {
-          p.remove();
-        }
-      });
-    };
-
-    // 2) إبقاء الدائرة (أزرق/وردي) + اسم الشخص فقط داخل مربعات الشجرة
-    const keepNameAndDotOnly = () => {
-      if (typeof nodeElements !== 'undefined' && nodeElements && typeof nodeElements.forEach === 'function') {
-        nodeElements.forEach((g) => {
-          if (!g) return;
-          g.querySelectorAll('.node-sub, .node-role, .node-relation, .node-meta, .node-note').forEach((el) => {
-            el.remove();
-          });
-          // في حال كانت النصوص داخل SVG <text>/<tspan>
-          g.querySelectorAll('text tspan, text').forEach((t) => {
-            const cls = (t.getAttribute('class') || '').toLowerCase();
-            const txt = (t.textContent || '').trim();
-            if (
-              cls.includes('sub') ||
-              cls.includes('role') ||
-              /^(بن|بنت|أخ|اخ|أخت|اخت|بن\/ت)\s+/i.test(txt)
-            ) {
-              t.remove();
-            }
-          });
-        });
-      }
-
-      // إخفاء CSS لأي سطر فرعي يظهر لاحقاً
-      if (!document.getElementById('hide-node-sub-style')) {
-        const style = document.createElement('style');
-        style.id = 'hide-node-sub-style';
-        style.textContent = `
-          .node-sub, .node-role, .node-relation, .node-meta, .node-note {
-            display: none !important;
-          }
-        `;
-        document.head.appendChild(style);
-      }
-    };
-
-    // 3) إضافة (متوفى) في بطاقة الفرد / سلسلة النسب إن وُجدت بيانات الوفاة
-    const isDeceasedNode = (node) => {
-      if (!node) return false;
-      if (node.deceased === true || node.isDeceased === true || node.dead === true) return true;
-      const status = String(node.status || node.lifeStatus || node.note || '').trim();
-      return /متوف[اةى]|رحمه الله|توفي/i.test(status);
-    };
-
-    const fixLineageText = (text) => {
-      if (!text) return text;
-      let out = text.replace(/([^\s،:]+)\s+بن\/ت\s+/g, (_, personName) => {
-        const cleanName = personName.trim();
-        const rel = isFemaleName(cleanName) ? 'بنت' : 'بن';
-        return `${cleanName} ${rel} `;
-      });
-      return out.replace(/\s*بن\/ت\s*/g, ' بن ');
-    };
-
-    const applyDeceasedTagInDetails = () => {
-      const details = document.getElementById('personDetails');
-      if (!details || typeof allNodes === 'undefined' || !Array.isArray(allNodes)) return;
-
-      // محاولة معرفة الاسم الظاهر في بطاقة الفرد
-      const text = details.textContent || '';
-      const nameMatch = text.match(/الاسم\s*:\s*([^\n]+)/);
-      const currentName = nameMatch ? nameMatch[1].trim() : '';
-      if (!currentName) return;
-
-      const personNode = allNodes.find((n) => n && normalizeName(n.name) === normalizeName(currentName));
-      if (personNode && isDeceasedNode(personNode)) {
-        const nameEl = Array.from(details.querySelectorAll('div, p, span, li')).find((el) =>
-          (el.textContent || '').includes('الاسم:')
-        );
-        if (nameEl && !nameEl.textContent.includes('(متوفى)')) {
-          nameEl.innerHTML = nameEl.innerHTML.replace(
-            new RegExp(currentName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')),
-            `${currentName} (متوفى)`
-          );
-        }
-      }
-    };
-
-    const fixDOMTexts = () => {
-      const targets = [
-        document.getElementById('personDetails'),
-        document.getElementById('resultBox')
-      ].filter(Boolean);
-
-      targets.forEach((box) => {
-        const walker = document.createTreeWalker(box, NodeFilter.SHOW_TEXT);
-        let node;
-        while ((node = walker.nextNode())) {
-          if (node.nodeValue && node.nodeValue.includes('بن/ت')) {
-            node.nodeValue = fixLineageText(node.nodeValue);
-          }
-        }
-      });
-
-      applyDeceasedTagInDetails();
-    };
-
-    const runAll = () => {
-      if (typeof allNodes !== 'undefined' && Array.isArray(allNodes)) {
-        for (let i = allNodes.length - 1; i >= 0; i--) {
-          const n = allNodes[i];
-          if (n && HIDDEN_NAMES.has(String(n.name || '').trim())) {
-            allNodes.splice(i, 1);
-          }
-        }
-      }
-
-      if (typeof nodeElements !== 'undefined' && nodeElements && typeof nodeElements.forEach === 'function') {
-        const removeIds = [];
-        nodeElements.forEach((el, id) => {
-          const txt = el ? (el.textContent || '') : '';
-          if ([...HIDDEN_NAMES].some((name) => txt.includes(name))) {
-            if (el && el.remove) el.remove();
-            removeIds.push(id);
-          }
-        });
-        removeIds.forEach((id) => nodeElements.delete(id));
-      }
-
-      cleanEdgesUnderGhada();
-      keepNameAndDotOnly();
-      fixDOMTexts();
-    };
-
-    let timer = null;
-    const scheduleFix = () => {
-      clearTimeout(timer);
-      timer = setTimeout(() => {
-        keepNameAndDotOnly();
-        fixDOMTexts();
-      }, 80);
-    };
-
-    window.addEventListener('load', () => {
-      runAll();
-      setTimeout(runAll, 350);
-
-      const details = document.getElementById('personDetails');
-      const resultBox = document.getElementById('resultBox');
-      const obs = new MutationObserver(scheduleFix);
-      if (details) obs.observe(details, { childList: true, subtree: true, characterData: true });
-      if (resultBox) obs.observe(resultBox, { childList: true, subtree: true, characterData: true });
-    });
-
-    document.addEventListener('click', () => {
-      setTimeout(cleanEdgesUnderGhada, 120);
-      setTimeout(keepNameAndDotOnly, 140);
-      setTimeout(fixDOMTexts, 160);
-    });
-  })();
-</script>
-
-
-
-
 </body>
 </html>
