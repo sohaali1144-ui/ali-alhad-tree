@@ -1,0 +1,645 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>شجرة عائلة علي الحد</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-dark: #1d1510;
+      --bg-panel: #281e17;
+      --bg-card: #33261d;
+      --gold: #d4af37;
+      --gold-light: #f3d778;
+      --gold-dim: rgba(212, 175, 55, 0.28);
+      --text-main: #f7efe5;
+      --text-muted: #c2b09c;
+      --line-color: #5e4936;
+      --highlight: #ffda6a;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Tajawal', sans-serif;
+      background: radial-gradient(circle at top, #2c2017 0%, var(--bg-dark) 70%);
+      color: var(--text-main);
+      height: 100vh;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* الشريط العلوي */
+    header {
+      background: rgba(29, 21, 16, 0.92);
+      border-bottom: 1px solid var(--gold-dim);
+      padding: 12px 20px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      z-index: 20;
+      backdrop-filter: blur(8px);
+    }
+
+    .brand h1 {
+      font-size: 1.35rem;
+      color: var(--gold-light);
+      font-weight: 800;
+      letter-spacing: 0.3px;
+    }
+
+    .brand p {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+    }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+
+    input, select, button {
+      font-family: 'Tajawal', sans-serif;
+      border-radius: 10px;
+      border: 1px solid var(--gold-dim);
+      background: var(--bg-card);
+      color: var(--text-main);
+      padding: 8px 12px;
+      font-size: 0.9rem;
+      outline: none;
+      transition: 0.2s;
+    }
+
+    input:focus, select:focus {
+      border-color: var(--gold);
+      box-shadow: 0 0 0 2px rgba(212, 175, 55, 0.18);
+    }
+
+    button {
+      cursor: pointer;
+      background: linear-gradient(135deg, #4b3623, #332418);
+      font-weight: 700;
+      color: var(--gold-light);
+    }
+
+    button:hover {
+      border-color: var(--gold);
+      background: linear-gradient(135deg, #5d442b, #3e2c1d);
+    }
+
+    button.primary {
+      background: linear-gradient(135deg, #d4af37, #a8841f);
+      color: #1d1510;
+      border-color: var(--gold-light);
+    }
+
+    button.primary:hover {
+      filter: brightness(1.08);
+    }
+
+    /* منطقة العمل */
+    .workspace {
+      flex: 1;
+      position: relative;
+      display: flex;
+      overflow: hidden;
+    }
+
+    .canvas-container {
+      flex: 1;
+      position: relative;
+      overflow: hidden;
+      cursor: grab;
+      background-image: radial-gradient(rgba(212, 175, 55, 0.08) 1px, transparent 1px);
+      background-size: 28px 28px;
+    }
+
+    .canvas-container:active { cursor: grabbing; }
+
+    svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    /* الروابط */
+    .link {
+      fill: none;
+      stroke: var(--line-color);
+      stroke-width: 2.5px;
+      transition: stroke 0.3s, stroke-width 0.3s, opacity 0.3s;
+    }
+
+    .link.highlighted {
+      stroke: var(--highlight);
+      stroke-width: 4.5px;
+      filter: drop-shadow(0 0 6px rgba(255, 218, 106, 0.7));
+    }
+
+    .link.dimmed { opacity: 0.22; }
+
+    /* العقد (الأفراد) */
+    .node { cursor: pointer; transition: opacity 0.3s; }
+    .node.dimmed { opacity: 0.25; }
+
+    .node-card {
+      fill: var(--bg-card);
+      stroke: var(--gold-dim);
+      stroke-width: 1.8px;
+      rx: 14px;
+      ry: 14px;
+      transition: all 0.25s ease;
+    }
+
+    .node:hover .node-card {
+      stroke: var(--gold-light);
+      fill: #3d2e22;
+    }
+
+    .node.selected .node-card,
+    .node.highlighted .node-card {
+      stroke: var(--highlight);
+      stroke-width: 3px;
+      fill: #493622;
+      filter: drop-shadow(0 0 12px rgba(255, 218, 106, 0.5));
+    }
+
+    .node-title {
+      fill: var(--text-main);
+      font-size: 15px;
+      font-weight: 700;
+      text-anchor: middle;
+      dominant-baseline: middle;
+      pointer-events: none;
+    }
+
+    .node-sub {
+      fill: var(--gold-light);
+      font-size: 11px;
+      font-weight: 500;
+      text-anchor: middle;
+      dominant-baseline: middle;
+      pointer-events: none;
+      opacity: 0.9;
+    }
+
+    .gender-dot {
+      stroke: var(--bg-dark);
+      stroke-width: 1.5px;
+    }
+
+    /* البطاقة الجانبية */
+    aside {
+      width: 310px;
+      background: rgba(40, 30, 23, 0.96);
+      border-right: 1px solid var(--gold-dim);
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      overflow-y: auto;
+      z-index: 15;
+    }
+
+    .panel-box {
+      background: rgba(29, 21, 16, 0.65);
+      border: 1px solid var(--gold-dim);
+      border-radius: 14px;
+      padding: 14px;
+    }
+
+    .panel-box h2 {
+      font-size: 1rem;
+      color: var(--gold-light);
+      margin-bottom: 10px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .lineage {
+      font-size: 0.92rem;
+      line-height: 1.8;
+      color: var(--text-main);
+    }
+
+    .relation-result {
+      margin-top: 10px;
+      padding: 10px;
+      border-radius: 10px;
+      background: rgba(212, 175, 55, 0.12);
+      border: 1px solid var(--gold-dim);
+      font-size: 0.9rem;
+      line-height: 1.7;
+      display: none;
+    }
+
+    .zoom-tools {
+      position: absolute;
+      bottom: 18px;
+      left: 18px;
+      display: flex;
+      gap: 8px;
+      z-index: 10;
+    }
+
+    .zoom-tools button {
+      width: 38px;
+      height: 38px;
+      padding: 0;
+      font-size: 1.1rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    @media (max-width: 820px) {
+      .workspace { flex-direction: column; }
+      aside {
+        width: 100%;
+        max-height: 38vh;
+        border-right: none;
+        border-top: 1px solid var(--gold-dim);
+      }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <h1>شجرة عائلة علي الحد</h1>
+    <p>اسحب للتحريك • كبّر بعجلة الفأرة • اضغط على أي اسم لعرض نسبه</p>
+  </div>
+  <div class="controls">
+    <input type="text" id="searchInput" placeholder="ابحث بالاسم (مثال: سيما)..." />
+    <button onclick="resetHighlight()">إعادة ضبط</button>
+  </div>
+</header>
+
+<div class="workspace">
+  <div class="canvas-container" id="canvasContainer">
+    <svg id="treeSvg">
+      <g id="viewport"></g>
+    </svg>
+    <div class="zoom-tools">
+      <button onclick="zoomBy(1.2)" title="تكبير">+</button>
+      <button onclick="zoomBy(0.8)" title="تصغير">−</button>
+      <button onclick="centerTree()" title="توسيط">⌖</button>
+    </div>
+  </div>
+
+  <aside>
+    <div class="panel-box" id="infoPanel">
+      <h2>بطاقة الفرد</h2>
+      <div id="personDetails" class="lineage">
+        اضغط على أي اسم في الشجرة لعرض سلسلة النسب والأبناء.
+      </div>
+    </div>
+
+    <div class="panel-box">
+      <h2>وش يقرب لي؟</h2>
+      <div style="display:flex; flex-direction:column; gap:8px;">
+        <select id="personA"></select>
+        <select id="personB"></select>
+        <button class="primary" onclick="calculateRelation()">احسب صلة القرابة وأضئ المسار</button>
+      </div>
+      <div id="relationResult" class="relation-result"></div>
+    </div>
+  </aside>
+</div>
+
+<script>
+  // بيانات العائلة (يمكنك إضافة أي أسماء جديدة بنفس الصيغة)
+  const familyData = {
+    id: "ali",
+    name: "علي الحد",
+    gender: "m",
+    role: "الجد المؤسس",
+    children: [
+      { id: "abdullah", name: "عبدالله", gender: "m" },
+      { id: "ghadah", name: "غادة", gender: "f" },
+      { id: "mohammed", name: "محمد", gender: "m" },
+      { id: "suha", name: "سهى", gender: "f" },
+      { id: "yousef", name: "يوسف", gender: "m" },
+      {
+        id: "sultan",
+        name: "سلطان",
+        gender: "m",
+        children: [
+          { id: "sima", name: "سيما", gender: "f" }
+        ]
+      },
+      { id: "rawan", name: "روان", gender: "f" },
+      { id: "abdulaziz", name: "عبدالعزيز", gender: "m" },
+      { id: "abdulrahman", name: "عبدالرحمن", gender: "m" },
+      { id: "saleh", name: "صالح", gender: "m" }
+    ]
+  };
+
+  // تسطيح البيانات لتسهيل البحث وحساب القرابة
+  const nodesMap = new Map();
+  const allNodes = [];
+  const allLinks = [];
+
+  function flatten(node, parent = null, depth = 0) {
+    node.parent = parent;
+    node.depth = depth;
+    nodesMap.set(node.id, node);
+    allNodes.push(node);
+    if (node.children) {
+      node.children.forEach(child => {
+        allLinks.push({ source: node, target: child });
+        flatten(child, node, depth + 1);
+      });
+    }
+  }
+  flatten(familyData);
+
+  // حساب إحداثيات الشجرة
+  const NODE_W = 128;
+  const NODE_H = 60;
+  const H_GAP = 24;
+  const V_GAP = 105;
+
+  let nextLeafX = 0;
+  function layout(node) {
+    node.y = node.depth * (NODE_H + V_GAP);
+    if (!node.children || node.children.length === 0) {
+      node.x = nextLeafX;
+      nextLeafX += NODE_W + H_GAP;
+    } else {
+      node.children.forEach(layout);
+      const first = node.children[0].x;
+      const last = node.children[node.children.length - 1].x;
+      node.x = (first + last) / 2;
+    }
+  }
+  layout(familyData);
+
+  // رسم الشجرة داخل SVG
+  const svgNS = "http://www.w3.org/2000/svg";
+  const viewport = document.getElementById("viewport");
+  const svg = document.getElementById("treeSvg");
+
+  function createEl(tag, attrs = {}) {
+    const el = document.createElementNS(svgNS, tag);
+    for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+    return el;
+  }
+
+  // رسم الروابط
+  const linkElements = new Map();
+  allLinks.forEach(link => {
+    const x1 = link.source.x;
+    const y1 = link.source.y + NODE_H / 2;
+    const x2 = link.target.x;
+    const y2 = link.target.y - NODE_H / 2;
+    const midY = (y1 + y2) / 2;
+    const d = `M ${x1} ${y1} C ${x1} ${midY}, ${x2} ${midY}, ${x2} ${y2}`;
+    const path = createEl("path", { d, class: "link" });
+    viewport.appendChild(path);
+    linkElements.set(`${link.source.id}-${link.target.id}`, path);
+  });
+
+  // رسم العقد
+  const nodeElements = new Map();
+  allNodes.forEach(node => {
+    const g = createEl("g", {
+      class: "node",
+      transform: `translate(${node.x}, ${node.y})`
+    });
+
+    const rect = createEl("rect", {
+      x: -NODE_W / 2,
+      y: -NODE_H / 2,
+      width: NODE_W,
+      height: NODE_H,
+      class: "node-card"
+    });
+
+    const dot = createEl("circle", {
+      cx: NODE_W / 2 - 14,
+      cy: -NODE_H / 2 + 14,
+      r: 5,
+      class: "gender-dot",
+      fill: node.gender === "m" ? "#6ec1e4" : "#f29cb8"
+    });
+
+    const title = createEl("text", { y: node.role ? -6 : -3, class: "node-title" });
+    title.textContent = node.name;
+
+    const sub = createEl("text", { y: 15, class: "node-sub" });
+    sub.textContent = node.role ? node.role : (node.parent ? `بن/ت ${node.parent.name}` : "");
+
+    g.appendChild(rect);
+    g.appendChild(dot);
+    g.appendChild(title);
+    g.appendChild(sub);
+
+    g.addEventListener("click", (e) => {
+      e.stopPropagation();
+      selectPerson(node);
+    });
+
+    viewport.appendChild(g);
+    nodeElements.set(node.id, g);
+  });
+
+  // تعبئة قوائم "وش يقرب لي؟"
+  const selectA = document.getElementById("personA");
+  const selectB = document.getElementById("personB");
+  allNodes.forEach(n => {
+    const label = n.parent ? `${n.name} (${n.parent.name})` : n.name;
+    selectA.add(new Option(label, n.id));
+    selectB.add(new Option(label, n.id));
+  });
+  selectA.value = "sima";
+  selectB.value = "abdullah";
+
+  // التحريك والتكبير (Pan & Zoom)
+  let scale = 0.9, tx = 0, ty = 0;
+  let isDragging = false, startX = 0, startY = 0;
+
+  function updateTransform() {
+    viewport.setAttribute("transform", `translate(${tx}, ${ty}) scale(${scale})`);
+  }
+
+  function centerTree() {
+    const container = document.getElementById("canvasContainer");
+    const w = container.clientWidth;
+    const h = container.clientHeight;
+    const treeWidth = nextLeafX - H_GAP;
+    const treeHeight = 2 * (NODE_H + V_GAP) + NODE_H;
+    scale = Math.min(0.95, (w - 60) / treeWidth, (h - 60) / treeHeight);
+    tx = (w / 2) - (familyData.x * scale);
+    ty = 70;
+    updateTransform();
+  }
+
+  function zoomBy(factor) {
+    const container = document.getElementById("canvasContainer");
+    const cx = container.clientWidth / 2;
+    const cy = container.clientHeight / 2;
+    tx = cx - (cx - tx) * factor;
+    ty = cy - (cy - ty) * factor;
+    scale *= factor;
+    updateTransform();
+  }
+
+  const container = document.getElementById("canvasContainer");
+  container.addEventListener("mousedown", e => {
+    isDragging = true;
+    startX = e.clientX - tx;
+    startY = e.clientY - ty;
+  });
+  window.addEventListener("mousemove", e => {
+    if (!isDragging) return;
+    tx = e.clientX - startX;
+    ty = e.clientY - startY;
+    updateTransform();
+  });
+  window.addEventListener("mouseup", () => isDragging = false);
+
+  container.addEventListener("wheel", e => {
+    e.preventDefault();
+    const factor = e.deltaY < 0 ? 1.1 : 0.9;
+    zoomBy(factor);
+  }, { passive: false });
+
+  // عرض تفاصيل الفرد
+  function getAncestors(node) {
+    const path = [];
+    let curr = node;
+    while (curr) {
+      path.push(curr);
+      curr = curr.parent;
+    }
+    return path;
+  }
+
+  function selectPerson(node) {
+    resetHighlight();
+    const ancestors = getAncestors(node);
+    const activeIds = new Set(ancestors.map(n => n.id));
+
+    allNodes.forEach(n => {
+      const el = nodeElements.get(n.id);
+      if (activeIds.has(n.id)) el.classList.add("highlighted");
+      else el.classList.add("dimmed");
+    });
+
+    allLinks.forEach(l => {
+      const key = `${l.source.id}-${l.target.id}`;
+      const el = linkElements.get(key);
+      if (activeIds.has(l.source.id) && activeIds.has(l.target.id)) {
+        el.classList.add("highlighted");
+      } else {
+        el.classList.add("dimmed");
+      }
+    });
+
+    const lineageText = ancestors.map(n => n.name).join(" بن/ت ");
+    const childrenText = node.children && node.children.length
+      ? node.children.map(c => c.name).join("، ")
+      : "لا يوجد أبناء مسجلين حالياً";
+
+    document.getElementById("personDetails").innerHTML = `
+      <div><strong>الاسم:</strong> ${node.name}</div>
+      <div><strong>سلسلة النسب:</strong> ${lineageText}</div>
+      <div><strong>الأبناء:</strong> ${childrenText}</div>
+    `;
+  }
+
+  function resetHighlight() {
+    nodeElements.forEach(el => el.classList.remove("highlighted", "dimmed", "selected"));
+    linkElements.forEach(el => el.classList.remove("highlighted", "dimmed"));
+    document.getElementById("relationResult").style.display = "none";
+  }
+
+  // البحث الفوري
+  document.getElementById("searchInput").addEventListener("input", e => {
+    const q = e.target.value.trim();
+    if (!q) { resetHighlight(); return; }
+    const found = allNodes.find(n => n.name.includes(q));
+    if (found) selectPerson(found);
+  });
+
+  // حساب صلة القرابة وإضاءة المسار
+  function calculateRelation() {
+    const a = nodesMap.get(selectA.value);
+    const b = nodesMap.get(selectB.value);
+    const resultBox = document.getElementById("relationResult");
+
+    if (a.id === b.id) {
+      resultBox.style.display = "block";
+      resultBox.innerHTML = "اختر شخصين مختلفين لحساب صلة القرابة.";
+      return;
+    }
+
+    const ancA = getAncestors(a);
+    const ancB = getAncestors(b);
+
+    let lca = null;
+    for (const node of ancA) {
+      if (ancB.some(x => x.id === node.id)) {
+        lca = node;
+        break;
+      }
+    }
+
+    const dA = ancA.findIndex(n => n.id === lca.id);
+    const dB = ancB.findIndex(n => n.id === lca.id);
+
+    const pathIds = new Set([
+      ...ancA.slice(0, dA + 1).map(n => n.id),
+      ...ancB.slice(0, dB + 1).map(n => n.id)
+    ]);
+
+    resetHighlight();
+    allNodes.forEach(n => {
+      const el = nodeElements.get(n.id);
+      if (pathIds.has(n.id)) el.classList.add("highlighted");
+      else el.classList.add("dimmed");
+    });
+
+    allLinks.forEach(l => {
+      const key = `${l.source.id}-${l.target.id}`;
+      const el = linkElements.get(key);
+      if (pathIds.has(l.source.id) && pathIds.has(l.target.id)) {
+        el.classList.add("highlighted");
+      } else {
+        el.classList.add("dimmed");
+      }
+    });
+
+    let relation = "أقارب";
+    if (dA === 0 && dB === 1) relation = `${a.name} هو ${a.gender === 'm' ? 'أب' : 'أم'} ${b.name}`;
+    else if (dA === 1 && dB === 0) relation = `${a.name} هو ${a.gender === 'm' ? 'ابن' : 'ابنة'} ${b.name}`;
+    else if (dA === 0 && dB === 2) relation = `${a.name} هو جد ${b.name}`;
+    else if (dA === 2 && dB === 0) relation = `${a.name} هو ${a.gender === 'm' ? 'حفيد' : 'حفيدة'} ${b.name}`;
+    else if (dA === 1 && dB === 1) relation = `${a.name} و${b.name} إخوة`;
+    else if (dA === 2 && dB === 1) relation = `${b.name} هو ${b.gender === 'm' ? 'عم' : 'عمة'} ${a.name}`;
+    else if (dA === 1 && dB === 2) relation = `${a.name} هو ${a.gender === 'm' ? 'عم' : 'عمة'} ${b.name}`;
+    else if (dA === 2 && dB === 2) relation = `${a.name} و${b.name} أبناء عم`;
+
+    resultBox.style.display = "block";
+    resultBox.innerHTML = `
+      <div><strong>الصلة:</strong> ${relation}</div>
+      <div><strong>الجد المشترك:</strong> ${lca.name}</div>
+    `;
+  }
+
+  window.addEventListener("load", centerTree);
+  window.addEventListener("resize", centerTree);
+</script>
+</body>
+</html>
