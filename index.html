@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>شجرة عائلة علي الجد</title>
+  <title>شجرة عائلة علي الحد</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
@@ -438,24 +438,24 @@
                                               { id: "abdulaziz", name: "عبدالعزيز", gender: "m", status: "alive" },
                                               { id: "abdulrahman", name: "عبدالرحمن", gender: "m", status: "alive" },
                                               { id: "saad_deceased", name: "سعد", gender: "m", status: "deceased" },
-                                              { id: "saad_alive", name: "سعد", gender: "m", status: "alive" },
-                                              {
-                                                id: "saleh",
-                                                name: "صالح",
-                                                gender: "m",
-                                                status: "alive",
-                                                role: "أخ علي",
-                                                children: [
-                                                  { id: "lina_saleh", name: "لينا", gender: "f", status: "alive" },
-                                                  { id: "abdullah_saleh", name: "عبدالله", gender: "m", status: "alive" },
-                                                  { id: "dina_saleh", name: "دينا", gender: "f", status: "alive" },
-                                                  { id: "abdulaziz_saleh", name: "عبدالعزيز", gender: "m", status: "alive" }
-                                                ]
-                                              },
-                                              { id: "mohammed_bro_ali", name: "محمد", gender: "m", status: "alive", role: "أخ علي" },
-                                              { id: "hamad_bro_ali", name: "حمد", gender: "m", status: "alive", role: "أخ علي" }
+                                              { id: "saad_alive", name: "سعد", gender: "m", status: "alive" }
                                             ]
-                                          }
+                                          },
+                                          // إخوان علي وذريتهم (أبناء عبدالله)
+                                          {
+                                            id: "saleh",
+                                            name: "صالح",
+                                            gender: "m",
+                                            status: "alive",
+                                            children: [
+                                              { id: "lina_saleh", name: "لينا", gender: "f", status: "alive" },
+                                              { id: "abdullah_saleh", name: "عبدالله", gender: "m", status: "alive" },
+                                              { id: "dina_saleh", name: "دينا", gender: "f", status: "alive" },
+                                              { id: "abdulaziz_saleh", name: "عبدالعزيز", gender: "m", status: "alive" }
+                                            ]
+                                          },
+                                          { id: "mohammed_bro_ali", name: "محمد", gender: "m", status: "alive" },
+                                          { id: "hamad_bro_ali", name: "حمد", gender: "m", status: "alive" }
                                         ]
                                       }
                                     ]
@@ -654,11 +654,17 @@
     return path;
   }
 
-  function formatNodeInLineage(node, isFirst) {
-    const deadTag = node.status === "deceased" ? " (متوفى)" : "";
-    if (isFirst) return `${node.name}${deadTag}`;
-    const rel = node.gender === "f" ? "بنت" : "بن";
-    return `${rel} ${node.name}${deadTag}`;
+  // يعرض: "الاسم بنت/بن الأب" بدون (متوفى) في السلسلة
+  function buildLineageString(ancestors) {
+    if (!ancestors.length) return "";
+    let out = ancestors[0].name;
+    for (let i = 1; i < ancestors.length; i++) {
+      const child = ancestors[i - 1];
+      const parent = ancestors[i];
+      const rel = child.gender === "f" ? "بنت" : "بن";
+      out += ` ${rel} ${parent.name}`;
+    }
+    return out;
   }
 
   function selectPerson(node) {
@@ -682,12 +688,9 @@
       }
     });
 
-    const lineageText = ancestors
-      .map((n, idx) => formatNodeInLineage(n, idx === 0))
-      .join(" ");
-
+    const lineageText = buildLineageString(ancestors);
     const childrenText = node.children && node.children.length
-      ? node.children.map(c => `${c.name}${c.status === "deceased" ? " (متوفى)" : ""}`).join("، ")
+      ? node.children.map(c => c.name).join("، ")
       : "لا يوجد أبناء مسجلين حالياً";
 
     const currentDeadTag = node.status === "deceased" ? " (متوفى)" : "";
