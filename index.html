@@ -798,15 +798,39 @@
   (function () {
     const HIDDEN_NAMES = new Set(['لارين', 'لتين', 'تلا']);
     const FEMALE_NAMES = new Set([
-      'غادة', 'سهى', 'تيان', 'ميان', 'ديما', 'لارين', 'لتين', 'تلا'
+      'غادة',
+      'سهى',
+      'روان',
+      'ديما',
+      'ليان',
+      'ميان',
+      'سيما',
+      'لينا',
+      'دينا',
+      'تيان',
+      'لارين',
+      'لتين',
+      'تلا'
     ]);
 
-    const isFemaleName = (name) => FEMALE_NAMES.has(String(name || '').trim());
+    const normalizeName = (name) =>
+      String(name || '')
+        .trim()
+        .replace(/[أإآ]/g, 'ا')
+        .replace(/ى/g, 'ي')
+        .replace(/ة/g, 'ه');
+
+    const FEMALE_NORM = new Set([...FEMALE_NAMES].map(normalizeName));
+
+    const isFemaleName = (name) => {
+      const raw = String(name || '').trim();
+      return FEMALE_NAMES.has(raw) || FEMALE_NORM.has(normalizeName(raw));
+    };
 
     const cleanEdgesUnderGhada = () => {
       if (typeof allNodes === 'undefined' || typeof nodeElements === 'undefined') return;
       const ghadaNode = Array.isArray(allNodes)
-        ? allNodes.find((n) => n && String(n.name || '').trim() === 'غادة')
+        ? allNodes.find((n) => n && normalizeName(n.name) === normalizeName('غادة'))
         : null;
       if (!ghadaNode) return;
 
@@ -828,15 +852,12 @@
 
     const fixLineageText = (text) => {
       if (!text) return text;
-      // استبدال "الاسم بن/ت الأب" بحسب جنس الاسم
       let out = text.replace(/([^\s،:]+)\s+بن\/ت\s+/g, (_, personName) => {
         const cleanName = personName.trim();
         const rel = isFemaleName(cleanName) ? 'بنت' : 'بن';
         return `${cleanName} ${rel} `;
       });
-      // أي "بن/ت" متبقية تصبح "بن"
-      out = out.replace(/\s*بن\/ت\s*/g, ' بن ');
-      return out;
+      return out.replace(/\s*بن\/ت\s*/g, ' بن ');
     };
 
     const fixDOMTexts = () => {
@@ -861,8 +882,9 @@
           const g = nodeElements.get(n.id);
           const sub = g ? g.querySelector('.node-sub') : null;
           if (!sub) return;
+          const gVal = String(n.gender || '').trim().toLowerCase();
           const isFemale =
-            ['f', 'female', 'أنثى', 'انثى', 'بنت'].includes(String(n.gender || '').trim().toLowerCase()) ||
+            ['f', 'female', 'أنثى', 'انثى', 'بنت', 'woman', 'girl'].includes(gVal) ||
             isFemaleName(n.name);
           sub.textContent = `${isFemale ? 'بنت' : 'بن'} ${n.parent.name}`;
         });
@@ -918,6 +940,7 @@
     });
   })();
 </script>
+
 
 
 </body>
