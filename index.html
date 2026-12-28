@@ -794,19 +794,33 @@
   window.addEventListener("load", centerTree);
   window.addEventListener("resize", centerTree);
 </script>
-  <script>
+ <script>
   (function () {
-    if (typeof allNodes !== 'undefined' && typeof nodeElements !== 'undefined') {
-      allNodes.forEach(node => {
-        if (!node.role && node.parent) {
-          const g = nodeElements.get(node.id);
-          const sub = g ? g.querySelector('.node-sub') : null;
-          if (sub) {
-            sub.textContent = `${node.gender === 'f' ? 'بنت' : 'بن'} ${node.parent.name}`;
-          }
+    const fixText = (el) => {
+      if (!el) return;
+      const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+      let node;
+      while ((node = walker.nextNode())) {
+        if (node.nodeValue && node.nodeValue.includes('بن/ت')) {
+          node.nodeValue = node.nodeValue.replace(/\s*بن\/ت\s*/g, ' بن ');
         }
-      });
-    }
+      }
+    };
+
+    const applyGenderedLabels = () => {
+      if (typeof allNodes !== 'undefined' && typeof nodeElements !== 'undefined') {
+        allNodes.forEach((n) => {
+          if (!n.role && n.parent) {
+            const g = nodeElements.get(n.id);
+            const sub = g ? g.querySelector('.node-sub') : null;
+            if (sub) {
+              sub.textContent = `${n.gender === 'f' ? 'بنت' : 'بن'} ${n.parent.name}`;
+            }
+          }
+        });
+      }
+      fixText(document.body);
+    };
 
     if (typeof selectPerson === 'function' && typeof getAncestors === 'function') {
       const oldSelectPerson = selectPerson;
@@ -814,7 +828,7 @@
         oldSelectPerson(node);
         const ancestors = getAncestors(node);
         const lineageText = ancestors
-          .map((n, idx) => idx === 0 ? n.name : `${n.gender === 'f' ? 'بنت' : 'بن'} ${n.name}`)
+          .map((n, idx) => (idx === 0 ? n.name : `${n.gender === 'f' ? 'بنت' : 'بن'} ${n.name}`))
           .join(' ');
         const details = document.getElementById('personDetails');
         if (details) {
@@ -823,10 +837,18 @@
             `<strong>سلسلة النسب:</strong> ${lineageText}</div>`
           );
         }
+        fixText(details);
       };
     }
+
+    const observer = new MutationObserver(() => fixText(document.body));
+    window.addEventListener('load', () => {
+      applyGenderedLabels();
+      observer.observe(document.body, { childList: true, subtree: true, characterData: true });
+    });
   })();
 </script>
+
 
 </body>
 </html>
