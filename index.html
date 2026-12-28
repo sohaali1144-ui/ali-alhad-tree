@@ -797,131 +797,70 @@
 <script>
   (function () {
     const HIDDEN_NAMES = new Set(['لارين', 'لتين', 'تلا']);
+    const FEMALE_NAMES = new Set(['غادة', 'تيان', 'ميان', 'ديما', 'لارين', 'لتين', 'تلا']);
 
-    const FEMALE_NAMES = new Set([
-      'غادة',
-      'لارين',
-      'لتين',
-      'تلا'
-    ]);
-
-    const isHiddenNode = (node) => {
-      if (!node) return false;
-      const name = String(node.name || '').trim();
-      if (HIDDEN_NAMES.has(name)) return true;
-      const parentName = node.parent ? String(node.parent.name || '').trim() : '';
-      return parentName === 'غادة' && HIDDEN_NAMES.has(name);
-    };
-
-    const isFemaleNode = (node) => {
-      if (!node) return false;
-      const g = String(node.gender || '').trim().toLowerCase();
-      if (['f', 'female', 'أنثى', 'انثى', 'بنت', 'woman', 'girl'].includes(g)) {
-        return true;
-      }
-      const name = String(node.name || '').trim();
-      return FEMALE_NAMES.has(name);
-    };
-
-    const labelForNode = (node) => (isFemaleNode(node) ? 'بنت' : 'بن');
-
-    const removeHiddenFromDOM = () => {
+    const cleanTree = () => {
       if (typeof allNodes !== 'undefined' && Array.isArray(allNodes)) {
         for (let i = allNodes.length - 1; i >= 0; i--) {
-          if (isHiddenNode(allNodes[i])) {
+          const n = allNodes[i];
+          if (n && HIDDEN_NAMES.has(String(n.name || '').trim())) {
             allNodes.splice(i, 1);
           }
         }
       }
 
       if (typeof nodeElements !== 'undefined' && nodeElements && typeof nodeElements.forEach === 'function') {
-        const toDelete = [];
+        const removeIds = [];
         nodeElements.forEach((el, id) => {
-          const text = el ? (el.textContent || '') : '';
-          if (['لارين', 'لتين', 'تلا'].some((n) => text.includes(n))) {
+          const txt = el ? (el.textContent || '') : '';
+          if ([...HIDDEN_NAMES].some((name) => txt.includes(name))) {
             if (el && el.remove) el.remove();
-            toDelete.push(id);
+            removeIds.push(id);
           }
         });
-        toDelete.forEach((id) => nodeElements.delete(id));
+        removeIds.forEach((id) => nodeElements.delete(id));
       }
 
-      const candidates = document.querySelectorAll('g, svg text, svg tspan, .node, .tree-node, li, div, span');
-      candidates.forEach((el) => {
-        if (el.children && el.children.length > 3) return;
-        const txt = (el.textContent || '').trim();
-        if (!txt) return;
-        if (['لارين', 'لتين', 'تلا'].some((n) => txt === n || txt.startsWith(n + ' ') || txt.includes('بن ' + n) || txt.includes('بنت ' + n))) {
-          if (!el.closest('#personDetails') && !el.closest('#resultBox')) {
-            el.remove();
-          }
-        }
-      });
-    };
+      // إخفاء خطوط/مسارات SVG الخارجة من أسفل غادة فقط (بدون لمس الأزرار)
+      const ghadaNode = typeof allNodes !== 'undefined' && Array.isArray(allNodes)
+        ? allNodes.find((n) => n && String(n.name || '').trim() === 'غادة')
+        : null;
 
-    const fixText = (el) => {
-      if (!el) return;
-      const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
-      let node;
-      while ((node = walker.nextNode())) {
-        if (node.nodeValue && node.nodeValue.includes('بن/ت')) {
-          node.nodeValue = node.nodeValue.replace(/\s*بن\/ت\s*/g, ' بن ');
+      if (ghadaNode && typeof nodeElements !== 'undefined') {
+        const gEl = nodeElements.get(ghadaNode.id);
+        const svg = gEl ? gEl.closest('svg') : null;
+        if (svg && gEl && typeof gEl.getBBox === 'function') {
+          const gb = gEl.getBBox();
+          svg.querySelectorAll('path').forEach((p) => {
+            if (typeof p.getBBox !== 'function') return;
+            const pb = p.getBBox();
+            const nearGhadaX = pb.x + pb.width >= gb.x - 40 && pb.x <= gb.x + gb.width + 40;
+            const belowGhadaY = pb.y >= gb.y + gb.height - 10 && pb.height < 180;
+            if (nearGhadaX && belowGhadaY) {
+              p.remove();
+            }
+          });
         }
       }
-    };
 
-    const applyGenderedLabels = () => {
-      removeHiddenFromDOM();
-
+      // تصحيح «بن» إلى «بنت» للبنات فقط
       if (typeof allNodes !== 'undefined' && typeof nodeElements !== 'undefined') {
         allNodes.forEach((n) => {
-          if (isHiddenNode(n)) return;
-          if (!n.role && n.parent) {
-            const g = nodeElements.get(n.id);
-            const sub = g ? g.querySelector('.node-sub') : null;
-            if (sub) {
-              sub.textContent = `${labelForNode(n)} ${n.parent.name}`;
-            }
-          }
+          if (!n || n.role || !n.parent) return;
+          const g = nodeElements.get(n.id);
+          const sub = g ? g.querySelector('.node-sub') : null;
+          if (!sub) return;
+          const isFemale =
+            ['f', 'female', 'أنثى', 'انثى', 'بنت'].includes(String(n.gender || '').trim().toLowerCase()) ||
+            FEMALE_NAMES.has(String(n.name || '').trim());
+          sub.textContent = `${isFemale ? 'بنت' : 'بن'} ${n.parent.name}`;
         });
       }
-
-      fixText(document.body);
     };
 
-    if (typeof selectPerson === 'function' && typeof getAncestors === 'function') {
-      const oldSelectPerson = selectPerson;
-      window.selectPerson = function (node) {
-        if (isHiddenNode(node)) return;
-        oldSelectPerson(node);
-        const ancestors = getAncestors(node).filter((n) => !isHiddenNode(n));
-        const lineageText = ancestors
-          .map((n, idx) => (idx === 0 ? n.name : `${labelForNode(n)} ${n.name}`))
-          .join(' ');
-        const details = document.getElementById('personDetails');
-        if (details) {
-          details.innerHTML = details.innerHTML.replace(
-            /<strong>سلسلة النسب:<\/strong>.*?<\/div>/,
-            `<strong>سلسلة النسب:</strong> ${lineageText}</div>`
-          );
-        }
-        fixText(details);
-      };
-    }
-
-    let scheduled = false;
-    const observer = new MutationObserver(() => {
-      if (scheduled) return;
-      scheduled = true;
-      requestAnimationFrame(() => {
-        scheduled = false;
-        applyGenderedLabels();
-      });
-    });
-
     window.addEventListener('load', () => {
-      applyGenderedLabels();
-      observer.observe(document.body, { childList: true, subtree: true, characterData: true });
+      cleanTree();
+      setTimeout(cleanTree, 400);
     });
   })();
 </script>
