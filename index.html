@@ -159,9 +159,23 @@
       transition: all 0.25s ease;
     }
 
+    /* تمييز بطاقة المتوفى بالإطار واللون فقط بدون أي نص إضافي */
+    .node.deceased .node-card {
+      stroke: #8a7e6a;
+      stroke-width: 1.5px;
+      stroke-dasharray: 5 4;
+      fill: #1f1b16;
+      opacity: 0.85;
+    }
+
     .node:hover .node-card {
       stroke: var(--gold-light);
       fill: #3d2e22;
+    }
+
+    .node.deceased:hover .node-card {
+      stroke: #a89b84;
+      fill: #27221c;
     }
 
     .node.selected .node-card,
@@ -170,6 +184,12 @@
       stroke-width: 3px;
       fill: #493622;
       filter: drop-shadow(0 0 12px rgba(255, 218, 106, 0.5));
+    }
+
+    .node.deceased.selected .node-card,
+    .node.deceased.highlighted .node-card {
+      stroke-dasharray: 5 4;
+      fill: #2c251d;
     }
 
     .node-title {
@@ -318,30 +338,159 @@
 </div>
 
 <script>
-  // بيانات العائلة (يمكنك إضافة أي أسماء جديدة بنفس الصيغة)
   const familyData = {
-    id: "ali",
-    name: "علي الحد",
+    id: "mohammed_root",
+    name: "محمد",
     gender: "m",
-    role: "الجد المؤسس",
+    status: "alive",
+    role: "الجد الأعلى",
     children: [
-      { id: "abdullah", name: "عبدالله", gender: "m" },
-      { id: "ghadah", name: "غادة", gender: "f" },
-      { id: "mohammed", name: "محمد", gender: "m" },
-      { id: "suha", name: "سهى", gender: "f" },
-      { id: "yousef", name: "يوسف", gender: "m" },
       {
-        id: "sultan",
-        name: "سلطان",
+        id: "ali_1",
+        name: "علي",
         gender: "m",
+        status: "alive",
         children: [
-          { id: "sima", name: "سيما", gender: "f" }
+          {
+            id: "abdullah_1",
+            name: "عبدالله",
+            gender: "m",
+            status: "alive",
+            children: [
+              {
+                id: "ali_2",
+                name: "علي",
+                gender: "m",
+                status: "alive",
+                children: [
+                  {
+                    id: "salama_1",
+                    name: "سلامه",
+                    gender: "m",
+                    status: "alive",
+                    children: [
+                      {
+                        id: "ali_3",
+                        name: "علي",
+                        gender: "m",
+                        status: "alive",
+                        children: [
+                          {
+                            id: "hamad_1",
+                            name: "حمد",
+                            gender: "m",
+                            status: "alive",
+                            children: [
+                              {
+                                id: "ali_4",
+                                name: "علي",
+                                gender: "m",
+                                status: "alive",
+                                children: [
+                                  {
+                                    id: "mohammed_2",
+                                    name: "محمد",
+                                    gender: "m",
+                                    status: "alive",
+                                    children: [
+                                      {
+                                        id: "abdullah_2",
+                                        name: "عبدالله",
+                                        gender: "m",
+                                        status: "alive",
+                                        children: [
+                                          {
+                                            id: "ali_last",
+                                            name: "علي",
+                                            gender: "m",
+                                            status: "alive",
+                                            role: "فرع علي الحد",
+                                            children: [
+                                              // أبناء وبنات علي الأخير
+                                              {
+                                                id: "ghadah",
+                                                name: "غادة",
+                                                gender: "f",
+                                                status: "alive",
+                                                children: [
+                                                  { id: "larin", name: "لارين", gender: "f", status: "alive" },
+                                                  { id: "latin", name: "لتين", gender: "f", status: "alive" },
+                                                  { id: "tala", name: "تلا", gender: "f", status: "alive" }
+                                                ]
+                                              },
+                                              {
+                                                id: "abdullah",
+                                                name: "عبدالله",
+                                                gender: "m",
+                                                status: "alive",
+                                                children: [
+                                                  { id: "layan", name: "ليان", gender: "f", status: "alive" },
+                                                  { id: "mayan", name: "ميان", gender: "f", status: "alive" }
+                                                ]
+                                              },
+                                              {
+                                                id: "mohammed",
+                                                name: "محمد",
+                                                gender: "m",
+                                                status: "alive",
+                                                children: [
+                                                  { id: "dima", name: "ديما", gender: "f", status: "alive" },
+                                                  { id: "ziad", name: "زياد", gender: "m", status: "alive" }
+                                                ]
+                                              },
+                                              { id: "suha", name: "سهى", gender: "f", status: "alive" },
+                                              { id: "yousef", name: "يوسف", gender: "m", status: "alive" },
+                                              {
+                                                id: "sultan",
+                                                name: "سلطان",
+                                                gender: "m",
+                                                status: "alive",
+                                                children: [
+                                                  { id: "sima", name: "سيما", gender: "f", status: "alive" }
+                                                ]
+                                              },
+                                              { id: "rawan", name: "روان", gender: "f", status: "alive" },
+                                              { id: "abdulaziz", name: "عبدالعزيز", gender: "m", status: "alive" },
+                                              { id: "abdulrahman", name: "عبدالرحمن", gender: "m", status: "alive" },
+                                              { id: "saad_deceased", name: "سعد", gender: "m", status: "deceased" },
+                                              { id: "saad_alive", name: "سعد", gender: "m", status: "alive" },
+
+                                              // إخوان علي الأخير وذريتهم
+                                              {
+                                                id: "saleh",
+                                                name: "صالح",
+                                                gender: "m",
+                                                status: "alive",
+                                                role: "أخ علي",
+                                                children: [
+                                                  { id: "lina_saleh", name: "لينا", gender: "f", status: "alive" },
+                                                  { id: "abdullah_saleh", name: "عبدالله", gender: "m", status: "alive" },
+                                                  { id: "dina_saleh", name: "دينا", gender: "f", status: "alive" },
+                                                  { id: "abdulaziz_saleh", name: "عبدالعزيز", gender: "m", status: "alive" }
+                                                ]
+                                              },
+                                              { id: "mohammed_bro_ali", name: "محمد", gender: "m", status: "alive", role: "أخ علي" },
+                                              { id: "hamad_bro_ali", name: "حمد", gender: "m", status: "alive", role: "أخ علي" }
+                                            ]
+                                          }
+                                        ]
+                                      }
+                                    ]
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         ]
-      },
-      { id: "rawan", name: "روان", gender: "f" },
-      { id: "abdulaziz", name: "عبدالعزيز", gender: "m" },
-      { id: "abdulrahman", name: "عبدالرحمن", gender: "m" },
-      { id: "saleh", name: "صالح", gender: "m" }
+      }
     ]
   };
 
@@ -349,10 +498,12 @@
   const nodesMap = new Map();
   const allNodes = [];
   const allLinks = [];
+  let maxDepth = 0;
 
   function flatten(node, parent = null, depth = 0) {
     node.parent = parent;
     node.depth = depth;
+    if (depth > maxDepth) maxDepth = depth;
     nodesMap.set(node.id, node);
     allNodes.push(node);
     if (node.children) {
@@ -413,8 +564,9 @@
   // رسم العقد
   const nodeElements = new Map();
   allNodes.forEach(node => {
+    const isDeceased = node.status === "deceased";
     const g = createEl("g", {
-      class: "node",
+      class: `node${isDeceased ? " deceased" : ""}`,
       transform: `translate(${node.x}, ${node.y})`
     });
 
@@ -434,7 +586,7 @@
       fill: node.gender === "m" ? "#6ec1e4" : "#f29cb8"
     });
 
-    const title = createEl("text", { y: node.role ? -6 : -3, class: "node-title" });
+    const title = createEl("text", { y: node.role || node.parent ? -6 : 0, class: "node-title" });
     title.textContent = node.name;
 
     const sub = createEl("text", { y: 15, class: "node-sub" });
@@ -477,9 +629,10 @@
     const container = document.getElementById("canvasContainer");
     const w = container.clientWidth;
     const h = container.clientHeight;
-    const treeWidth = nextLeafX - H_GAP;
-    const treeHeight = 2 * (NODE_H + V_GAP) + NODE_H;
-    scale = Math.min(0.95, (w - 60) / treeWidth, (h - 60) / treeHeight);
+    const treeWidth = Math.max(NODE_W, nextLeafX - H_GAP);
+    const treeHeight = maxDepth * (NODE_H + V_GAP) + NODE_H;
+    scale = Math.min(0.95, (w - 60) / treeWidth, (h - 80) / treeHeight);
+    scale = Math.max(0.25, scale);
     tx = (w / 2) - (familyData.x * scale);
     ty = 70;
     updateTransform();
